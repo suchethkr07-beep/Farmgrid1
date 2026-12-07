@@ -1,0 +1,223 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  FARMER
+  OWNER
+  COORDINATOR
+}
+
+enum EquipmentStatus {
+  AVAILABLE
+  BOOKED
+  MAINTENANCE
+  BROKEN
+}
+
+enum Urgency {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum CropStage {
+  LAND_PREPARATION
+  SOWING
+  GROWING
+  HARVESTING
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+  SEVERE
+}
+
+enum ResourceRequestStatus {
+  PENDING
+  SCHEDULED
+  FULFILLED
+  CANCELLED
+  REALLOCATION_NEEDED
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  ACTIVE
+  COMPLETED
+  CANCELLED
+  REALLOCATED
+}
+
+enum ConflictType {
+  TIME_OVERLAP
+  EQUIPMENT_UNAVAILABLE
+  EQUIPMENT_BREAKDOWN
+  WEATHER_RISK
+}
+
+enum ConflictSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+model User {
+  id               String            @id @default(uuid())
+  name             String
+  email            String            @unique
+  password         String
+  role             Role              @default(FARMER)
+  farms            Farm[]
+  farmerProfile    FarmerProfile?
+  ownedEquipment   Equipment[]       @relation("EquipmentOwner")
+  resourceRequests ResourceRequest[] @relation("RequestFarmer")
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+}
+
+model Farm {
+  id           String   @id @default(uuid())
+  name         String
+  location     String?
+  latitude     Float?
+  longitude    Float?
+  areaHectares Float?
+  ownerId      String
+  owner        User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  plots        Plot[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Plot {
+  id        String   @id @default(uuid())
+  farmId    String
+  farm      Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  rowIndex  Int
+  colIndex  Int
+  cropName  String?
+  status    String   @default("idle")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([farmId, rowIndex, colIndex])
+}
+
+model FarmerProfile {
+  id        String    @id @default(uuid())
+  userId    String    @unique
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  farmSize  Float
+  crop      String
+  cropStage CropStage
+  latitude  Float
+  longitude Float
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Equipment {
+  id        String          @id @default(uuid())
+  ownerId   String
+  owner     User            @relation("EquipmentOwner", fields: [ownerId], references: [id])
+  name      String
+  type      String
+  status    EquipmentStatus @default(AVAILABLE)
+  latitude  Float
+  longitude Float
+  bookings  Booking[]
+  conflicts Conflict[]
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@index([ownerId])
+  @@index([type, status])
+  @@index([status, latitude, longitude])
+}
+
+model ResourceRequest {
+  id            String                @id @default(uuid())
+  farmerId      String
+  farmer        User                  @relation("RequestFarmer", fields: [farmerId], references: [id])
+  equipmentType String
+  startTime     DateTime
+  endTime       DateTime
+  urgency       Urgency               @default(MEDIUM)
+  cropStage     CropStage
+  weatherRisk   RiskLevel             @default(LOW)
+  latitude      Float
+  longitude     Float
+  priorityScore Int                   @default(0)
+  status        ResourceRequestStatus @default(PENDING)
+  notes         String?
+  bookings      Booking[]
+  conflictsAs1  Conflict[]            @relation("ConflictRequest1")
+  conflictsAs2  Conflict[]            @relation("ConflictRequest2")
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  @@index([farmerId, status])
+  @@index([status, priorityScore])
+  @@index([equipmentType, startTime, endTime])
+}
+
+model Booking {
+  id          String        @id @default(uuid())
+  requestId   String
+  request     ResourceRequest @relation(fields: [requestId], references: [id])
+  equipmentId String
+  equipment   Equipment     @relation(fields: [equipmentId], references: [id])
+  startTime   DateTime
+  endTime     DateTime
+  travelTime  Int           @default(0)
+  bufferTime  Int           @default(0)
+  status      BookingStatus @default(PENDING)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([requestId])
+  @@index([equipmentId, startTime, endTime])
+  @@index([status])
+}
+
+model Conflict {
+  id         String           @id @default(uuid())
+  requestId1 String
+  request1   ResourceRequest  @relation("ConflictRequest1", fields: [requestId1], references: [id])
+  requestId2 String
+  request2   ResourceRequest  @relation("ConflictRequest2", fields: [requestId2], references: [id])
+  equipmentId String
+  equipment  Equipment        @relation(fields: [equipmentId], references: [id])
+  type       ConflictType
+  severity   ConflictSeverity
+  resolved   Boolean          @default(false)
+  resolution String?
+  createdAt  DateTime         @default(now())
+
+  @@index([requestId1])
+  @@index([requestId2])
+  @@index([equipmentId, resolved])
+}
+
+model WeatherRisk {
+  id              String    @id @default(uuid())
+  location        String
+  date            DateTime  @db.Date
+  rainProbability Float
+  riskLevel       RiskLevel
+  createdAt       DateTime  @default(now())
+
+  @@unique([location, date])
+  @@index([date, riskLevel])
+}
