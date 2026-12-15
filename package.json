@@ -1,0 +1,19 @@
+{
+  "name": "farmgrid",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "npm --prefix client run build && node server/src/index.js",
+    "build": "npm --prefix client run build",
+    "start": "node server/src/index.js",
+    "lint": "node --check server/src/index.js && node --check server/src/app.js && node --check server/src/utils/prisma.js"
+  }
+}
