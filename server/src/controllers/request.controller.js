@@ -15,16 +15,16 @@ export const requestController = {
   }),
 
   create: asyncHandler(async (req, res) => {
-    const { farmerId, equipmentType, startTime, endTime } = req.body;
-    if (!farmerId || !equipmentType || !startTime || !endTime) {
-      throw new ApiError(400, "farmerId, equipmentType, startTime, and endTime are required");
+    const { equipmentType, startTime, endTime } = req.body;
+    if (!equipmentType || !startTime || !endTime) {
+      throw new ApiError(400, "equipmentType, startTime, and endTime are required");
     }
-    const request = await requestService.create(req.body);
+    const request = await requestService.create(req.body, req.user);
     sendSuccess(res, { statusCode: 201, message: "Resource request created", data: request });
   }),
 
   update: asyncHandler(async (req, res) => {
-    const request = await requestService.update(req.params.id, req.body);
+    const request = await requestService.update(req.params.id, req.body, req.user);
     sendSuccess(res, { message: "Resource request updated", data: request });
   }),
 };

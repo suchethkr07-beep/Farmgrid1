@@ -1,14 +1,41 @@
 import bcrypt from "bcryptjs";
-import { prisma } from "../utils/prisma.js";
+import { prisma, isMockPrisma } from "../utils/prisma.js";
 import { ApiError } from "../utils/apiError.js";
+import { createAuthToken } from "../utils/authToken.js";
 
 const VALID_CROP_STAGES = ["LAND_PREPARATION", "SOWING", "GROWING", "HARVESTING"];
 const VALID_EQUIPMENT_STATUSES = ["AVAILABLE", "BOOKED", "MAINTENANCE", "BROKEN"];
+const DEFAULT_HOURLY_RATE = {
+  TRACTOR: 650,
+  COMBINE_HARVESTER: 1800,
+  ROTAVATOR: 450,
+};
 
 const publicUser = (user) => {
   const { password, ...safe } = user;
-  return safe;
+  return {
+    ...safe,
+    isDemo: String(user.email || "").toLowerCase().endsWith("@farmgrid.demo"),
+  };
 };
+
+const demoPublicUser = (user) => ({
+  id: user.id,
+  name: user.name,
+  role: user.role,
+  isDemo: true,
+  companyLocation: user.companyLocation || null,
+  latitude: user.latitude ?? null,
+  longitude: user.longitude ?? null,
+  farmerProfile: user.farmerProfile || null,
+  farms: user.farms || [],
+  ownedEquipment: user.ownedEquipment || [],
+});
+
+const withAuthToken = (user) => ({
+  ...publicUser(user),
+  token: createAuthToken(user),
+});
 
 const userIncludes = {
   farmerProfile: true,
@@ -16,8 +43,17 @@ const userIncludes = {
   ownedEquipment: true,
 };
 
+function normalizeAndValidatePhone(phoneInput) {
+  const raw = String(phoneInput || "").trim();
+  const digits = raw.replace(/\D/g, "");
+  if (!raw || digits.length < 7 || digits.length > 15) {
+    throw new ApiError(400, "A valid phone number (7–15 digits) is required");
+  }
+  return raw;
+}
+
 export const authService = {
-  async login({ email, password }) {
+  async login({ email, password } = {}) {
     if (!email || !password) {
       throw new ApiError(400, "email and password are required");
     }
@@ -37,13 +73,56 @@ export const authService = {
       throw new ApiError(401, "Invalid email or password");
     }
 
+    return withAuthToken(user);
+  },
+
+  async demoLogin({ userId } = {}) {
+    if (!userId) {
+      throw new ApiError(400, "userId is required");
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      include: userIncludes,
+    });
+
+    if (!user) {
+      throw new ApiError(404, "Demo account not found");
+    }
+
+    if (user.role === "COORDINATOR") {
+      throw new ApiError(403, "Demo sign-in is not allowed for the Coordinator role");
+    }
+
+    if (!String(user.email || "").toLowerCase().endsWith("@farmgrid.demo")) {
+      throw new ApiError(403, "Demo sign-in is only allowed for seeded demo accounts");
+    }
+
+    return withAuthToken(user);
+  },
+
+  async getMe(userId) {
+    if (!userId) {
+      throw new ApiError(401, "Authentication required");
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      include: userIncludes,
+    });
+
+    if (!user) {
+      throw new ApiError(401, "Authenticated user not found");
+    }
+
     return publicUser(user);
   },
 
-  async register(payload) {
+  async register(payload = {}) {
     const {
       name,
       email,
+      phone,
       password,
       role,
       farmName,
@@ -58,11 +137,21 @@ export const authService = {
       equipmentName,
       equipmentType,
       equipmentStatus = "AVAILABLE",
+      headquartersAddress,
+      companyLocation,
+      region,
+      hqLatitude,
+      hqLongitude,
+      machineAddress,
+      machineLatitude,
+      machineLongitude,
     } = payload;
 
-    if (!name || !email || !password || !role) {
-      throw new ApiError(400, "name, email, password, and role are required");
+    if (!name || !email || !phone || !password || !role) {
+      throw new ApiError(400, "name, email, phone, password, and role are required");
     }
+
+    const normalizedPhone = normalizeAndValidatePhone(phone);
 
     if (String(password).length < 6) {
       throw new ApiError(400, "Password must be at least 6 characters");
@@ -82,10 +171,20 @@ export const authService = {
 
     const lat = Number.isFinite(Number(latitude)) ? Number(latitude) : 20.011;
     const lng = Number.isFinite(Number(longitude)) ? Number(longitude) : 73.79;
+    const resolvedHqAddress = String(headquartersAddress || companyLocation || region || "").trim();
+    const resolvedHqLat = Number.isFinite(Number(hqLatitude)) ? Number(hqLatitude) : lat;
+    const resolvedHqLng = Number.isFinite(Number(hqLongitude)) ? Number(hqLongitude) : lng;
+    const resolvedMachineAddress = String(machineAddress || resolvedHqAddress || "").trim();
+    const resolvedMachineLat = Number.isFinite(Number(machineLatitude))
+      ? Number(machineLatitude)
+      : resolvedHqLat;
+    const resolvedMachineLng = Number.isFinite(Number(machineLongitude))
+      ? Number(machineLongitude)
+      : resolvedHqLng;
 
     if (role === "FARMER") {
       if (!farmName || !location || !crop) {
-        throw new ApiError(400, "Farm name, location, and primary crop are required for farmers");
+        throw new ApiError(400, "Farm name, farm address, and primary crop are required for farmers");
       }
       const parsedSize = Number(farmSize);
       if (!Number.isFinite(parsedSize) || parsedSize <= 0) {
@@ -97,6 +196,9 @@ export const authService = {
     }
 
     if (role === "OWNER") {
+      if (!resolvedHqAddress) {
+        throw new ApiError(400, "Headquarters address is required for equipment owners");
+      }
       if (!equipmentName || !equipmentType) {
         throw new ApiError(400, "Machine name and equipment type are required for owners");
       }
@@ -108,13 +210,21 @@ export const authService = {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const createdUser = await prisma.$transaction(async (tx) => {
+      const userData = {
+        name: String(name).trim(),
+        email: normalizedEmail,
+        phone: normalizedPhone,
+        password: hashedPassword,
+        role,
+      };
+      if (role === "OWNER" && isMockPrisma) {
+        userData.companyLocation = resolvedHqAddress;
+        userData.latitude = resolvedHqLat;
+        userData.longitude = resolvedHqLng;
+      }
+
       const user = await tx.user.create({
-        data: {
-          name: String(name).trim(),
-          email: normalizedEmail,
-          password: hashedPassword,
-          role,
-        },
+        data: userData,
       });
 
       if (role === "FARMER") {
@@ -159,15 +269,21 @@ export const authService = {
         }
         await tx.plot.createMany({ data: plotsToCreate });
       } else if (role === "OWNER") {
+        const eqType = String(equipmentType).trim();
+        const eqData = {
+          ownerId: user.id,
+          name: String(equipmentName).trim(),
+          type: eqType,
+          status: equipmentStatus || "AVAILABLE",
+          hourlyRate: DEFAULT_HOURLY_RATE[eqType] || 650,
+          latitude: resolvedMachineLat,
+          longitude: resolvedMachineLng,
+        };
+        if (isMockPrisma && resolvedMachineAddress) {
+          eqData.address = resolvedMachineAddress;
+        }
         await tx.equipment.create({
-          data: {
-            ownerId: user.id,
-            name: String(equipmentName).trim(),
-            type: String(equipmentType).trim(),
-            status: equipmentStatus || "AVAILABLE",
-            latitude: lat,
-            longitude: lng,
-          },
+          data: eqData,
         });
       }
 
@@ -177,7 +293,7 @@ export const authService = {
       });
     });
 
-    return publicUser(createdUser);
+    return withAuthToken(createdUser);
   },
 
   async listDemoUsers() {
@@ -185,6 +301,12 @@ export const authService = {
       include: userIncludes,
       orderBy: [{ role: "asc" }, { name: "asc" }],
     });
-    return users.map(publicUser);
+    return users
+      .filter(
+        (u) =>
+          u.role !== "COORDINATOR" &&
+          String(u.email || "").toLowerCase().endsWith("@farmgrid.demo")
+      )
+      .map(demoPublicUser);
   },
 };

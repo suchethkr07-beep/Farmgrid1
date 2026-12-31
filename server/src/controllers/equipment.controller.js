@@ -15,21 +15,22 @@ export const equipmentController = {
   }),
 
   create: asyncHandler(async (req, res) => {
-    const { ownerId, name, type, latitude, longitude } = req.body;
-    if (!ownerId || !name || !type || latitude === undefined || longitude === undefined) {
-      throw new ApiError(400, "ownerId, name, type, latitude, and longitude are required");
+    const { name, type, address, latitude, longitude } = req.body;
+    const hasCoords = latitude !== undefined && longitude !== undefined;
+    if (!name || !type || (!hasCoords && !String(address || "").trim())) {
+      throw new ApiError(400, "name, type, and address or coordinates are required");
     }
-    const item = await equipmentService.create(req.body);
+    const item = await equipmentService.create(req.body, req.user);
     sendSuccess(res, { statusCode: 201, message: "Equipment added", data: item });
   }),
 
   update: asyncHandler(async (req, res) => {
-    const item = await equipmentService.update(req.params.id, req.body);
+    const item = await equipmentService.update(req.params.id, req.body, req.user);
     sendSuccess(res, { message: "Equipment updated", data: item });
   }),
 
   remove: asyncHandler(async (req, res) => {
-    await equipmentService.remove(req.params.id);
+    await equipmentService.remove(req.params.id, req.user);
     sendSuccess(res, { message: "Equipment deleted" });
   }),
 };

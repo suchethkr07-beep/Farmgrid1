@@ -76,6 +76,7 @@ model User {
   id               String            @id @default(uuid())
   name             String
   email            String            @unique
+  phone            String?
   password         String
   role             Role              @default(FARMER)
   farms            Farm[]
@@ -131,11 +132,12 @@ model Equipment {
   id        String          @id @default(uuid())
   ownerId   String
   owner     User            @relation("EquipmentOwner", fields: [ownerId], references: [id])
-  name      String
-  type      String
-  status    EquipmentStatus @default(AVAILABLE)
-  latitude  Float
-  longitude Float
+  name       String
+  type       String
+  status     EquipmentStatus @default(AVAILABLE)
+  hourlyRate Float           @default(650)
+  latitude   Float
+  longitude  Float
   bookings  Booking[]
   conflicts Conflict[]
   createdAt DateTime        @default(now())
@@ -182,6 +184,9 @@ model Booking {
   endTime     DateTime
   travelTime  Int           @default(0)
   bufferTime  Int           @default(0)
+  totalCost   Float         @default(0)
+  isPaid      Boolean       @default(false)
+  paidAt      DateTime?
   status      BookingStatus @default(PENDING)
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt

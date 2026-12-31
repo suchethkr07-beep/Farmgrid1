@@ -5,7 +5,11 @@ function createMockPrismaClient() {
   console.warn("[AI Studio] Database not connected — using in-memory seeded mock store");
 
   const demoPasswordHash = bcrypt.hashSync("FarmGridDemo2026!", 10);
-  const now = new Date("2026-09-15T08:00:00.000Z");
+  const now = new Date();
+  const futureUtc = (daysAhead, hour = 8, minute = 0) => {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + daysAhead, hour, minute, 0, 0));
+    return d;
+  };
 
   const db = {
     user: [
@@ -13,6 +17,7 @@ function createMockPrismaClient() {
         id: "10000000-0000-4000-8000-000000000001",
         name: "Ramesh Patil",
         email: "ramesh.patil@farmgrid.demo",
+        phone: "+919820100001",
         password: demoPasswordHash,
         role: "FARMER",
         createdAt: now,
@@ -22,6 +27,7 @@ function createMockPrismaClient() {
         id: "10000000-0000-4000-8000-000000000002",
         name: "Sunita Devi",
         email: "sunita.devi@farmgrid.demo",
+        phone: "+919820100002",
         password: demoPasswordHash,
         role: "FARMER",
         createdAt: now,
@@ -31,6 +37,7 @@ function createMockPrismaClient() {
         id: "10000000-0000-4000-8000-000000000003",
         name: "Arjun Reddy",
         email: "arjun.reddy@farmgrid.demo",
+        phone: "+919820100003",
         password: demoPasswordHash,
         role: "FARMER",
         createdAt: now,
@@ -40,6 +47,7 @@ function createMockPrismaClient() {
         id: "10000000-0000-4000-8000-000000000004",
         name: "Meena Kaur",
         email: "meena.kaur@farmgrid.demo",
+        phone: "+919820100004",
         password: demoPasswordHash,
         role: "FARMER",
         createdAt: now,
@@ -49,6 +57,7 @@ function createMockPrismaClient() {
         id: "10000000-0000-4000-8000-000000000005",
         name: "Vijay Kumar",
         email: "vijay.kumar@farmgrid.demo",
+        phone: "+919820100005",
         password: demoPasswordHash,
         role: "FARMER",
         createdAt: now,
@@ -58,8 +67,12 @@ function createMockPrismaClient() {
         id: "20000000-0000-4000-8000-000000000001",
         name: "Balaji Agri Rentals",
         email: "balaji.rentals@farmgrid.demo",
+        phone: "+919820200001",
         password: demoPasswordHash,
         role: "OWNER",
+        companyLocation: "Nashik, Maharashtra",
+        latitude: 20.012,
+        longitude: 73.79,
         createdAt: now,
         updatedAt: now,
       },
@@ -67,8 +80,12 @@ function createMockPrismaClient() {
         id: "20000000-0000-4000-8000-000000000002",
         name: "Kisan Seva Machinery",
         email: "kisan.seva@farmgrid.demo",
+        phone: "+919820200002",
         password: demoPasswordHash,
         role: "OWNER",
+        companyLocation: "Karnal, Haryana",
+        latitude: 29.692,
+        longitude: 76.988,
         createdAt: now,
         updatedAt: now,
       },
@@ -76,8 +93,12 @@ function createMockPrismaClient() {
         id: "20000000-0000-4000-8000-000000000003",
         name: "Sri Lakshmi Farm Services",
         email: "srilakshmi.services@farmgrid.demo",
+        phone: "+919820200003",
         password: demoPasswordHash,
         role: "OWNER",
+        companyLocation: "Warangal, Telangana",
+        latitude: 17.978,
+        longitude: 79.601,
         createdAt: now,
         updatedAt: now,
       },
@@ -85,6 +106,7 @@ function createMockPrismaClient() {
         id: "99999999-0000-4000-8000-000000000001",
         name: "Regional Dispatch Coordinator",
         email: "coordinator@farmgrid.demo",
+        phone: "+919820300001",
         password: demoPasswordHash,
         role: "COORDINATOR",
         createdAt: now,
@@ -116,47 +138,41 @@ function createMockPrismaClient() {
       { id: "50000000-0000-4000-8000-000000000005", farmId: "40000000-0000-4000-8000-000000000005", rowIndex: 0, colIndex: 0, cropName: "Sugarcane", status: "growing", createdAt: now, updatedAt: now },
     ],
     equipment: [
-      { id: "60000000-0000-4000-8000-000000000001", ownerId: "20000000-0000-4000-8000-000000000001", name: "Mahindra 575 DI", type: "TRACTOR", status: "AVAILABLE", latitude: 20.005, longitude: 73.782, createdAt: now, updatedAt: now },
-      { id: "60000000-0000-4000-8000-000000000002", ownerId: "20000000-0000-4000-8000-000000000002", name: "Swaraj 744 FE", type: "TRACTOR", status: "BOOKED", latitude: 29.694, longitude: 76.982, createdAt: now, updatedAt: now },
-      { id: "60000000-0000-4000-8000-000000000003", ownerId: "20000000-0000-4000-8000-000000000003", name: "Sonalika DI 745 III", type: "TRACTOR", status: "BROKEN", latitude: 17.971, longitude: 79.593, createdAt: now, updatedAt: now },
-      { id: "60000000-0000-4000-8000-000000000004", ownerId: "20000000-0000-4000-8000-000000000002", name: "Preet 987 Combine Harvester", type: "COMBINE_HARVESTER", status: "BOOKED", latitude: 29.689, longitude: 76.994, createdAt: now, updatedAt: now },
-      { id: "60000000-0000-4000-8000-000000000005", ownerId: "20000000-0000-4000-8000-000000000001", name: "Mahindra Gyrovator 6 ft", type: "ROTAVATOR", status: "MAINTENANCE", latitude: 20.019, longitude: 73.797, createdAt: now, updatedAt: now },
-      { id: "60000000-0000-4000-8000-000000000006", ownerId: "20000000-0000-4000-8000-000000000003", name: "John Deere 5310", type: "TRACTOR", status: "AVAILABLE", latitude: 17.985, longitude: 79.608, createdAt: now, updatedAt: now },
+      { id: "60000000-0000-4000-8000-000000000001", ownerId: "20000000-0000-4000-8000-000000000001", name: "Mahindra 575 DI", type: "TRACTOR", status: "AVAILABLE", hourlyRate: 650, address: "Ambad Depot, Nashik, Maharashtra", latitude: 20.005, longitude: 73.782, createdAt: now, updatedAt: now },
+      { id: "60000000-0000-4000-8000-000000000002", ownerId: "20000000-0000-4000-8000-000000000002", name: "Swaraj 744 FE", type: "TRACTOR", status: "BOOKED", hourlyRate: 680, address: "Sector 12 Hub, Karnal, Haryana", latitude: 29.694, longitude: 76.982, createdAt: now, updatedAt: now },
+      { id: "60000000-0000-4000-8000-000000000003", ownerId: "20000000-0000-4000-8000-000000000003", name: "Sonalika DI 745 III", type: "TRACTOR", status: "BROKEN", hourlyRate: 620, address: "Subedari Yard, Warangal, Telangana", latitude: 17.971, longitude: 79.593, createdAt: now, updatedAt: now },
+      { id: "60000000-0000-4000-8000-000000000004", ownerId: "20000000-0000-4000-8000-000000000002", name: "Preet 987 Combine Harvester", type: "COMBINE_HARVESTER", status: "BOOKED", hourlyRate: 1800, address: "GT Road Yard, Karnal, Haryana", latitude: 29.689, longitude: 76.994, createdAt: now, updatedAt: now },
+      { id: "60000000-0000-4000-8000-000000000005", ownerId: "20000000-0000-4000-8000-000000000001", name: "Mahindra Gyrovator 6 ft", type: "ROTAVATOR", status: "MAINTENANCE", hourlyRate: 450, address: "Panchavati Yard, Nashik, Maharashtra", latitude: 20.019, longitude: 73.797, createdAt: now, updatedAt: now },
+      { id: "60000000-0000-4000-8000-000000000006", ownerId: "20000000-0000-4000-8000-000000000003", name: "John Deere 5310", type: "TRACTOR", status: "AVAILABLE", hourlyRate: 720, address: "Kazipet Hub, Warangal, Telangana", latitude: 17.985, longitude: 79.608, createdAt: now, updatedAt: now },
     ],
     resourceRequest: [
-      { id: "70000000-0000-4000-8000-000000000001", farmerId: "10000000-0000-4000-8000-000000000002", equipmentType: "COMBINE_HARVESTER", startTime: new Date("2026-10-03T06:00:00.000Z"), endTime: new Date("2026-10-03T12:00:00.000Z"), urgency: "CRITICAL", cropStage: "HARVESTING", weatherRisk: "SEVERE", latitude: 29.686, longitude: 76.99, priorityScore: 98, status: "SCHEDULED", notes: "Paddy is ready for harvest before the forecast rain window.", createdAt: now, updatedAt: now },
-      { id: "70000000-0000-4000-8000-000000000002", farmerId: "10000000-0000-4000-8000-000000000004", equipmentType: "COMBINE_HARVESTER", startTime: new Date("2026-10-03T09:30:00.000Z"), endTime: new Date("2026-10-03T16:30:00.000Z"), urgency: "HIGH", cropStage: "HARVESTING", weatherRisk: "HIGH", latitude: 30.901, longitude: 75.857, priorityScore: 90, status: "PENDING", notes: "Paddy harvest overlaps the Karnal harvester slot.", createdAt: now, updatedAt: now },
-      { id: "70000000-0000-4000-8000-000000000003", farmerId: "10000000-0000-4000-8000-000000000001", equipmentType: "TRACTOR", startTime: new Date("2026-09-21T05:30:00.000Z"), endTime: new Date("2026-09-21T10:30:00.000Z"), urgency: "MEDIUM", cropStage: "GROWING", weatherRisk: "LOW", latitude: 20.011, longitude: 73.79, priorityScore: 45, status: "SCHEDULED", notes: "Orchard spraying and mulch transport.", createdAt: now, updatedAt: now },
-      { id: "70000000-0000-4000-8000-000000000004", farmerId: "10000000-0000-4000-8000-000000000001", equipmentType: "ROTAVATOR", startTime: new Date("2026-09-24T06:00:00.000Z"), endTime: new Date("2026-09-24T11:00:00.000Z"), urgency: "LOW", cropStage: "LAND_PREPARATION", weatherRisk: "LOW", latitude: 20.011, longitude: 73.79, priorityScore: 30, status: "PENDING", notes: "Prepare an inter-row cover crop area in the vineyard.", createdAt: now, updatedAt: now },
-      { id: "70000000-0000-4000-8000-000000000005", farmerId: "10000000-0000-4000-8000-000000000002", equipmentType: "ROTAVATOR", startTime: new Date("2026-10-10T06:00:00.000Z"), endTime: new Date("2026-10-10T10:00:00.000Z"), urgency: "MEDIUM", cropStage: "LAND_PREPARATION", weatherRisk: "MEDIUM", latitude: 29.686, longitude: 76.99, priorityScore: 58, status: "PENDING", notes: "Post-harvest stubble management before wheat sowing.", createdAt: now, updatedAt: now },
-      { id: "70000000-0000-4000-8000-000000000006", farmerId: "10000000-0000-4000-8000-000000000003", equipmentType: "TRACTOR", startTime: new Date("2026-09-23T06:00:00.000Z"), endTime: new Date("2026-09-23T12:00:00.000Z"), urgency: "HIGH", cropStage: "GROWING", weatherRisk: "MEDIUM", latitude: 17.978, longitude: 79.601, priorityScore: 78, status: "REALLOCATION_NEEDED", notes: "Cotton cultivation delayed after the assigned tractor broke down.", createdAt: now, updatedAt: now },
-      { id: "70000000-0000-4000-8000-000000000007", farmerId: "10000000-0000-4000-8000-000000000003", equipmentType: "TRACTOR", startTime: new Date("2026-09-23T13:00:00.000Z"), endTime: new Date("2026-09-23T17:00:00.000Z"), urgency: "HIGH", cropStage: "GROWING", weatherRisk: "HIGH", latitude: 17.978, longitude: 79.601, priorityScore: 82, status: "REALLOCATION_NEEDED", notes: "Cotton spray-tank transport also needs a replacement tractor.", createdAt: now, updatedAt: now },
-      { id: "70000000-0000-4000-8000-000000000008", farmerId: "10000000-0000-4000-8000-000000000004", equipmentType: "TRACTOR", startTime: new Date("2026-10-07T06:00:00.000Z"), endTime: new Date("2026-10-07T11:00:00.000Z"), urgency: "MEDIUM", cropStage: "LAND_PREPARATION", weatherRisk: "MEDIUM", latitude: 30.901, longitude: 75.857, priorityScore: 60, status: "PENDING", notes: "Prepare paddy fields after harvest for the next crop cycle.", createdAt: now, updatedAt: now },
-      { id: "70000000-0000-4000-8000-000000000009", farmerId: "10000000-0000-4000-8000-000000000005", equipmentType: "TRACTOR", startTime: new Date("2026-09-26T06:00:00.000Z"), endTime: new Date("2026-09-26T14:00:00.000Z"), urgency: "HIGH", cropStage: "GROWING", weatherRisk: "HIGH", latitude: 12.523, longitude: 76.896, priorityScore: 74, status: "SCHEDULED", notes: "Sugarcane loading and field-to-road haulage.", createdAt: now, updatedAt: now },
-      { id: "70000000-0000-4000-8000-000000000010", farmerId: "10000000-0000-4000-8000-000000000005", equipmentType: "TRACTOR", startTime: new Date("2026-09-29T06:00:00.000Z"), endTime: new Date("2026-09-29T11:00:00.000Z"), urgency: "LOW", cropStage: "GROWING", weatherRisk: "MEDIUM", latitude: 12.523, longitude: 76.896, priorityScore: 36, status: "PENDING", notes: "Inter-row cultivation in the sugarcane block.", createdAt: now, updatedAt: now },
+      { id: "70000000-0000-4000-8000-000000000001", farmerId: "10000000-0000-4000-8000-000000000002", equipmentType: "COMBINE_HARVESTER", startTime: futureUtc(2, 6, 0), endTime: futureUtc(2, 12, 0), urgency: "CRITICAL", cropStage: "HARVESTING", weatherRisk: "LOW", latitude: 29.686, longitude: 76.99, priorityScore: 95, status: "SCHEDULED", notes: "Paddy is ready for harvest in the upcoming window.", createdAt: now, updatedAt: now },
+      { id: "70000000-0000-4000-8000-000000000002", farmerId: "10000000-0000-4000-8000-000000000004", equipmentType: "COMBINE_HARVESTER", startTime: futureUtc(2, 9, 30), endTime: futureUtc(2, 16, 30), urgency: "HIGH", cropStage: "HARVESTING", weatherRisk: "LOW", latitude: 30.901, longitude: 75.857, priorityScore: 75, status: "PENDING", notes: "Paddy harvest overlaps the Karnal harvester slot.", createdAt: now, updatedAt: now },
+      { id: "70000000-0000-4000-8000-000000000003", farmerId: "10000000-0000-4000-8000-000000000001", equipmentType: "TRACTOR", startTime: futureUtc(1, 5, 30), endTime: futureUtc(1, 10, 30), urgency: "MEDIUM", cropStage: "GROWING", weatherRisk: "LOW", latitude: 20.011, longitude: 73.79, priorityScore: 43, status: "SCHEDULED", notes: "Orchard spraying and mulch transport.", createdAt: now, updatedAt: now },
+      { id: "70000000-0000-4000-8000-000000000004", farmerId: "10000000-0000-4000-8000-000000000001", equipmentType: "ROTAVATOR", startTime: futureUtc(3, 6, 0), endTime: futureUtc(3, 11, 0), urgency: "LOW", cropStage: "LAND_PREPARATION", weatherRisk: "LOW", latitude: 20.011, longitude: 73.79, priorityScore: 20, status: "PENDING", notes: "Prepare an inter-row cover crop area in the vineyard.", createdAt: now, updatedAt: now },
+      { id: "70000000-0000-4000-8000-000000000005", farmerId: "10000000-0000-4000-8000-000000000002", equipmentType: "ROTAVATOR", startTime: futureUtc(4, 6, 0), endTime: futureUtc(4, 10, 0), urgency: "MEDIUM", cropStage: "LAND_PREPARATION", weatherRisk: "LOW", latitude: 29.686, longitude: 76.99, priorityScore: 40, status: "PENDING", notes: "Post-harvest stubble management before wheat sowing.", createdAt: now, updatedAt: now },
+      { id: "70000000-0000-4000-8000-000000000006", farmerId: "10000000-0000-4000-8000-000000000003", equipmentType: "TRACTOR", startTime: futureUtc(1, 6, 0), endTime: futureUtc(1, 12, 0), urgency: "HIGH", cropStage: "GROWING", weatherRisk: "LOW", latitude: 17.978, longitude: 79.601, priorityScore: 68, status: "REALLOCATION_NEEDED", notes: "Cotton cultivation delayed after the assigned tractor broke down.", createdAt: now, updatedAt: now },
+      { id: "70000000-0000-4000-8000-000000000007", farmerId: "10000000-0000-4000-8000-000000000003", equipmentType: "TRACTOR", startTime: futureUtc(1, 13, 0), endTime: futureUtc(1, 17, 0), urgency: "HIGH", cropStage: "GROWING", weatherRisk: "LOW", latitude: 17.978, longitude: 79.601, priorityScore: 68, status: "REALLOCATION_NEEDED", notes: "Cotton spray-tank transport also needs a replacement tractor.", createdAt: now, updatedAt: now },
+      { id: "70000000-0000-4000-8000-000000000008", farmerId: "10000000-0000-4000-8000-000000000004", equipmentType: "TRACTOR", startTime: futureUtc(5, 6, 0), endTime: futureUtc(5, 11, 0), urgency: "MEDIUM", cropStage: "LAND_PREPARATION", weatherRisk: "LOW", latitude: 30.901, longitude: 75.857, priorityScore: 40, status: "PENDING", notes: "Prepare paddy fields after harvest for the next crop cycle.", createdAt: now, updatedAt: now },
+      { id: "70000000-0000-4000-8000-000000000009", farmerId: "10000000-0000-4000-8000-000000000005", equipmentType: "TRACTOR", startTime: futureUtc(2, 6, 0), endTime: futureUtc(2, 14, 0), urgency: "HIGH", cropStage: "GROWING", weatherRisk: "LOW", latitude: 12.523, longitude: 76.896, priorityScore: 68, status: "SCHEDULED", notes: "Sugarcane loading and field-to-road haulage.", createdAt: now, updatedAt: now },
+      { id: "70000000-0000-4000-8000-000000000010", farmerId: "10000000-0000-4000-8000-000000000005", equipmentType: "TRACTOR", startTime: futureUtc(6, 6, 0), endTime: futureUtc(6, 11, 0), urgency: "LOW", cropStage: "GROWING", weatherRisk: "LOW", latitude: 12.523, longitude: 76.896, priorityScore: 23, status: "PENDING", notes: "Inter-row cultivation in the sugarcane block.", createdAt: now, updatedAt: now },
     ],
     booking: [
-      { id: "80000000-0000-4000-8000-000000000001", requestId: "70000000-0000-4000-8000-000000000001", equipmentId: "60000000-0000-4000-8000-000000000004", startTime: new Date("2026-10-03T06:00:00.000Z"), endTime: new Date("2026-10-03T12:00:00.000Z"), travelTime: 25, bufferTime: 30, status: "CONFIRMED", createdAt: now, updatedAt: now },
-      { id: "80000000-0000-4000-8000-000000000002", requestId: "70000000-0000-4000-8000-000000000002", equipmentId: "60000000-0000-4000-8000-000000000004", startTime: new Date("2026-10-03T09:30:00.000Z"), endTime: new Date("2026-10-03T16:30:00.000Z"), travelTime: 95, bufferTime: 30, status: "PENDING", createdAt: now, updatedAt: now },
-      { id: "80000000-0000-4000-8000-000000000003", requestId: "70000000-0000-4000-8000-000000000003", equipmentId: "60000000-0000-4000-8000-000000000001", startTime: new Date("2026-09-21T05:30:00.000Z"), endTime: new Date("2026-09-21T10:30:00.000Z"), travelTime: 20, bufferTime: 20, status: "CONFIRMED", createdAt: now, updatedAt: now },
-      { id: "80000000-0000-4000-8000-000000000004", requestId: "70000000-0000-4000-8000-000000000006", equipmentId: "60000000-0000-4000-8000-000000000003", startTime: new Date("2026-09-23T06:00:00.000Z"), endTime: new Date("2026-09-23T12:00:00.000Z"), travelTime: 15, bufferTime: 30, status: "CANCELLED", createdAt: now, updatedAt: now },
-      { id: "80000000-0000-4000-8000-000000000005", requestId: "70000000-0000-4000-8000-000000000007", equipmentId: "60000000-0000-4000-8000-000000000003", startTime: new Date("2026-09-23T13:00:00.000Z"), endTime: new Date("2026-09-23T17:00:00.000Z"), travelTime: 20, bufferTime: 30, status: "CANCELLED", createdAt: now, updatedAt: now },
-      { id: "80000000-0000-4000-8000-000000000006", requestId: "70000000-0000-4000-8000-000000000009", equipmentId: "60000000-0000-4000-8000-000000000006", startTime: new Date("2026-09-26T06:00:00.000Z"), endTime: new Date("2026-09-26T14:00:00.000Z"), travelTime: 35, bufferTime: 25, status: "CONFIRMED", createdAt: now, updatedAt: now },
+      { id: "80000000-0000-4000-8000-000000000001", requestId: "70000000-0000-4000-8000-000000000001", equipmentId: "60000000-0000-4000-8000-000000000004", startTime: futureUtc(2, 6, 0), endTime: futureUtc(2, 12, 0), travelTime: 25, bufferTime: 30, totalCost: 10800, isPaid: false, paidAt: null, status: "CONFIRMED", createdAt: now, updatedAt: now },
+      { id: "80000000-0000-4000-8000-000000000002", requestId: "70000000-0000-4000-8000-000000000002", equipmentId: "60000000-0000-4000-8000-000000000004", startTime: futureUtc(2, 9, 30), endTime: futureUtc(2, 16, 30), travelTime: 95, bufferTime: 30, totalCost: 12600, isPaid: false, paidAt: null, status: "PENDING", createdAt: now, updatedAt: now },
+      { id: "80000000-0000-4000-8000-000000000003", requestId: "70000000-0000-4000-8000-000000000003", equipmentId: "60000000-0000-4000-8000-000000000001", startTime: futureUtc(1, 5, 30), endTime: futureUtc(1, 10, 30), travelTime: 20, bufferTime: 20, totalCost: 3250, isPaid: false, paidAt: null, status: "CONFIRMED", createdAt: now, updatedAt: now },
+      { id: "80000000-0000-4000-8000-000000000004", requestId: "70000000-0000-4000-8000-000000000006", equipmentId: "60000000-0000-4000-8000-000000000003", startTime: futureUtc(1, 6, 0), endTime: futureUtc(1, 12, 0), travelTime: 15, bufferTime: 30, totalCost: 3720, isPaid: false, paidAt: null, status: "CANCELLED", createdAt: now, updatedAt: now },
+      { id: "80000000-0000-4000-8000-000000000005", requestId: "70000000-0000-4000-8000-000000000007", equipmentId: "60000000-0000-4000-8000-000000000003", startTime: futureUtc(1, 13, 0), endTime: futureUtc(1, 17, 0), travelTime: 20, bufferTime: 30, totalCost: 2480, isPaid: false, paidAt: null, status: "CANCELLED", createdAt: now, updatedAt: now },
+      { id: "80000000-0000-4000-8000-000000000006", requestId: "70000000-0000-4000-8000-000000000009", equipmentId: "60000000-0000-4000-8000-000000000006", startTime: futureUtc(2, 6, 0), endTime: futureUtc(2, 14, 0), travelTime: 35, bufferTime: 25, totalCost: 5760, isPaid: false, paidAt: null, status: "CONFIRMED", createdAt: now, updatedAt: now },
     ],
     conflict: [
       { id: "90000000-0000-4000-8000-000000000001", requestId1: "70000000-0000-4000-8000-000000000001", requestId2: "70000000-0000-4000-8000-000000000002", equipmentId: "60000000-0000-4000-8000-000000000004", type: "TIME_OVERLAP", severity: "HIGH", resolved: false, resolution: null, createdAt: now },
       { id: "90000000-0000-4000-8000-000000000002", requestId1: "70000000-0000-4000-8000-000000000006", requestId2: "70000000-0000-4000-8000-000000000007", equipmentId: "60000000-0000-4000-8000-000000000003", type: "EQUIPMENT_BREAKDOWN", severity: "CRITICAL", resolved: false, resolution: "Reassign both Warangal requests to the available John Deere 5310.", createdAt: now },
     ],
-    weatherRisk: [
-      { id: "a0000000-0000-4000-8000-000000000001", location: "Karnal, Haryana", date: new Date("2026-10-03T00:00:00.000Z"), rainProbability: 0.82, riskLevel: "SEVERE", createdAt: now },
-      { id: "a0000000-0000-4000-8000-000000000002", location: "Ludhiana, Punjab", date: new Date("2026-10-03T00:00:00.000Z"), rainProbability: 0.68, riskLevel: "HIGH", createdAt: now },
-      { id: "a0000000-0000-4000-8000-000000000003", location: "Nashik, Maharashtra", date: new Date("2026-09-21T00:00:00.000Z"), rainProbability: 0.2, riskLevel: "LOW", createdAt: now },
-      { id: "a0000000-0000-4000-8000-000000000004", location: "Warangal, Telangana", date: new Date("2026-09-23T00:00:00.000Z"), rainProbability: 0.45, riskLevel: "MEDIUM", createdAt: now },
-      { id: "a0000000-0000-4000-8000-000000000005", location: "Mandya, Karnataka", date: new Date("2026-09-26T00:00:00.000Z"), rainProbability: 0.55, riskLevel: "HIGH", createdAt: now },
-    ],
+    weatherRisk: [],
   };
 
-  const matchesWhere = (row, where) => {
+  const matchesWhere = (row, where, modelName) => {
     if (!where) return true;
     for (const [key, val] of Object.entries(where)) {
       if (val === undefined) continue;
@@ -172,6 +188,16 @@ function createMockPrismaClient() {
         if (row.location !== val.location || rowDate !== valDate) {
           return false;
         }
+        continue;
+      }
+      if (modelName === "booking" && key === "equipment" && val && typeof val === "object") {
+        const eq = db.equipment.find((e) => e.id === row.equipmentId);
+        if (!eq || !matchesWhere(eq, val, "equipment")) return false;
+        continue;
+      }
+      if (modelName === "booking" && key === "request" && val && typeof val === "object") {
+        const reqRow = db.resourceRequest.find((r) => r.id === row.requestId);
+        if (!reqRow || !matchesWhere(reqRow, val, "resourceRequest")) return false;
         continue;
       }
       if (val && typeof val === "object" && !Array.isArray(val) && !(val instanceof Date)) {
@@ -288,21 +314,21 @@ function createMockPrismaClient() {
         return projectRow("equipment", db.equipment.find((e) => e.id === row.equipmentId) || null, cfg);
       }
     }
-    return null;
+    return undefined;
   };
 
   const createDelegate = (modelName) => ({
     async findMany(opts = {}) {
-      const rows = db[modelName].filter((row) => matchesWhere(row, opts.where));
+      const rows = db[modelName].filter((row) => matchesWhere(row, opts.where, modelName));
       return applyOrderBy(rows, opts.orderBy).map((row) => projectRow(modelName, row, opts));
     },
     async findUnique(opts = {}) {
-      const row = db[modelName].find((item) => matchesWhere(item, opts.where)) || null;
+      const row = db[modelName].find((item) => matchesWhere(item, opts.where, modelName)) || null;
       return projectRow(modelName, row, opts);
     },
     async findFirst(opts = {}) {
       const rows = applyOrderBy(
-        db[modelName].filter((item) => matchesWhere(item, opts.where)),
+        db[modelName].filter((item) => matchesWhere(item, opts.where, modelName)),
         opts.orderBy
       );
       return projectRow(modelName, rows[0] || null, opts);
@@ -331,7 +357,7 @@ function createMockPrismaClient() {
       return { count: data.length };
     },
     async update(opts = {}) {
-      const idx = db[modelName].findIndex((item) => matchesWhere(item, opts.where));
+      const idx = db[modelName].findIndex((item) => matchesWhere(item, opts.where, modelName));
       if (idx === -1) throw new Error(`${modelName} record not found`);
       const updated = { ...db[modelName][idx], updatedAt: new Date() };
       for (const [k, v] of Object.entries(opts.data || {})) {
@@ -341,7 +367,7 @@ function createMockPrismaClient() {
       return projectRow(modelName, updated, opts);
     },
     async upsert(opts = {}) {
-      const idx = db[modelName].findIndex((item) => matchesWhere(item, opts.where));
+      const idx = db[modelName].findIndex((item) => matchesWhere(item, opts.where, modelName));
       if (idx !== -1) {
         const updated = { ...db[modelName][idx], updatedAt: new Date() };
         for (const [k, v] of Object.entries(opts.update || {})) {
@@ -361,13 +387,13 @@ function createMockPrismaClient() {
       return projectRow(modelName, record, opts);
     },
     async delete(opts = {}) {
-      const idx = db[modelName].findIndex((item) => matchesWhere(item, opts.where));
+      const idx = db[modelName].findIndex((item) => matchesWhere(item, opts.where, modelName));
       if (idx === -1) throw new Error(`${modelName} record not found`);
       const [removed] = db[modelName].splice(idx, 1);
       return projectRow(modelName, removed, opts);
     },
     async count(opts = {}) {
-      return db[modelName].filter((item) => matchesWhere(item, opts.where)).length;
+      return db[modelName].filter((item) => matchesWhere(item, opts.where, modelName)).length;
     },
   });
 
@@ -393,6 +419,7 @@ function createMockPrismaClient() {
 const globalForPrisma = globalThis;
 
 let prisma;
+let isMockPrisma = false;
 if (process.env.DATABASE_URL) {
   try {
     const { PrismaClient } = await import("@prisma/client");
@@ -403,10 +430,12 @@ if (process.env.DATABASE_URL) {
   } catch {
     prisma = globalForPrisma.mockPrisma ?? createMockPrismaClient();
     globalForPrisma.mockPrisma = prisma;
+    isMockPrisma = true;
   }
 } else {
   prisma = globalForPrisma.mockPrisma ?? createMockPrismaClient();
   globalForPrisma.mockPrisma = prisma;
+  isMockPrisma = true;
 }
 
-export { prisma };
+export { prisma, isMockPrisma };

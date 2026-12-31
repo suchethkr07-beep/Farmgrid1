@@ -33,9 +33,28 @@ export const createApp = () => {
   app.use("/api", apiRoutes);
 
   if (fs.existsSync(clientDistPath)) {
-    app.use(express.static(clientDistPath));
+    app.use(
+      express.static(clientDistPath, {
+        setHeaders: (res, filePath) => {
+          const base = path.basename(filePath);
+          if (
+            base === "index.html" ||
+            base === "sw.js" ||
+            base.startsWith("workbox-") ||
+            base === "manifest.webmanifest"
+          ) {
+            res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+            res.setHeader("Pragma", "no-cache");
+            res.setHeader("Expires", "0");
+          }
+        },
+      })
+    );
     app.use((req, res, next) => {
       if (req.method === "GET" && !req.path.startsWith("/api")) {
+        res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+        res.setHeader("Pragma", "no-cache");
+        res.setHeader("Expires", "0");
         return res.sendFile(path.join(clientDistPath, "index.html"));
       }
       return next();

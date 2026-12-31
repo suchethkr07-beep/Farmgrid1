@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { useMapsLibrary } from "@vis.gl/react-google-maps";
 import {
   Tractor,
   Sprout,
@@ -10,12 +11,15 @@ import {
   Eye,
   EyeOff,
   MapPin,
+  Building2,
   CheckCircle2,
   ShieldCheck,
   Wifi,
   WifiOff,
   Download,
+  Sun,
 } from "lucide-react";
+import { AddressLocationInput, lookupAddressCoordinates } from "./AddressLocationInput";
 
 const REGION_PRESETS = [
   { label: "Nashik, Maharashtra", lat: 20.011, lng: 73.79 },
@@ -32,6 +36,9 @@ export function AuthPage({
   initialMode = "login",
   users,
   isLive,
+  isRealDb = false,
+  sunlightMode = false,
+  onToggleSunlight,
   onLogin,
   onRegister,
   onQuickSignIn,
@@ -51,6 +58,8 @@ export function AuthPage({
     setError("");
   }, [initialMode]);
 
+  const placesLib = useMapsLibrary("places");
+
   // Login form state
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
@@ -59,6 +68,7 @@ export function AuthPage({
   const [regAccount, setRegAccount] = useState({
     name: "",
     email: "",
+    phone: "",
     password: "",
     role: "FARMER",
   });
@@ -66,7 +76,7 @@ export function AuthPage({
   // Registration Step 2 — Farmer parameters
   const [farmerParams, setFarmerParams] = useState({
     farmName: "",
-    location: REGION_PRESETS[0].label,
+    location: "",
     farmSize: "4.5",
     crop: "Paddy",
     cropStage: "GROWING",
@@ -77,12 +87,15 @@ export function AuthPage({
 
   // Registration Step 2 — Owner parameters
   const [ownerParams, setOwnerParams] = useState({
+    headquartersAddress: "",
+    hqLatitude: REGION_PRESETS[0].lat,
+    hqLongitude: REGION_PRESETS[0].lng,
     equipmentName: "",
     equipmentType: "TRACTOR",
     equipmentStatus: "AVAILABLE",
-    region: REGION_PRESETS[0].label,
-    latitude: REGION_PRESETS[0].lat,
-    longitude: REGION_PRESETS[0].lng,
+    machineAddress: "",
+    machineLatitude: REGION_PRESETS[0].lat,
+    machineLongitude: REGION_PRESETS[0].lng,
   });
 
   const predefinedFarmers = users.filter((u) => u.role === "FARMER");
@@ -125,6 +138,11 @@ export function AuthPage({
       setError("Please enter a valid email address.");
       return;
     }
+    const phoneDigits = regAccount.phone.replace(/\D/g, "");
+    if (!regAccount.phone.trim() || phoneDigits.length < 7 || phoneDigits.length > 15) {
+      setError("Please enter a valid phone number (7–15 digits).");
+      return;
+    }
     if (regAccount.password.length < 6) {
       setError("Password must be at least 6 characters.");
       return;
@@ -139,6 +157,7 @@ export function AuthPage({
     let payload = {
       name: regAccount.name.trim(),
       email: regAccount.email.trim().toLowerCase(),
+      phone: regAccount.phone.trim(),
       password: regAccount.password,
       role: regAccount.role,
     };
@@ -146,42 +165,93 @@ export function AuthPage({
     if (regAccount.role === "FARMER") {
       const parsedSize = Number(farmerParams.farmSize);
       if (!farmerParams.farmName.trim() || !farmerParams.location.trim() || !farmerParams.crop.trim()) {
-        setError("Please fill in your farm name, location, and primary crop.");
+        setError("Please enter your farm name, farm address, and primary crop.");
         return;
       }
       if (!Number.isFinite(parsedSize) || parsedSize <= 0) {
         setError("Please enter a valid positive farm size.");
         return;
       }
+
+      setLoading(true);
+      let farmLat = Number(farmerParams.latitude);
+      let farmLng = Number(farmerParams.longitude);
+      let farmAddress = farmerParams.location.trim();
+
+      if (placesLib && farmAddress) {
+        const resolved = await lookupAddressCoordinates(placesLib, farmAddress);
+        if (resolved) {
+          farmLat = resolved.latitude;
+          farmLng = resolved.longitude;
+        }
+      }
+
       const [rows, cols] = farmerParams.gridSize.split("x").map(Number);
       payload = {
         ...payload,
         farmName: farmerParams.farmName.trim(),
-        location: farmerParams.location.trim(),
+        location: farmAddress,
         farmSize: parsedSize,
         crop: farmerParams.crop.trim(),
         cropStage: farmerParams.cropStage,
-        latitude: Number(farmerParams.latitude),
-        longitude: Number(farmerParams.longitude),
+        latitude: farmLat,
+        longitude: farmLng,
         gridRows: rows || 2,
         gridCols: cols || 2,
       };
     } else {
+      if (!ownerParams.headquartersAddress.trim()) {
+        setError("Please enter where your headquarters is located.");
+        return;
+      }
       if (!ownerParams.equipmentName.trim()) {
         setError("Please enter your first machine or equipment name.");
         return;
       }
+
+      setLoading(true);
+      let hqAddress = ownerParams.headquartersAddress.trim();
+      let hqLat = Number(ownerParams.hqLatitude);
+      let hqLng = Number(ownerParams.hqLongitude);
+
+      if (placesLib && hqAddress) {
+        const resolvedHq = await lookupAddressCoordinates(placesLib, hqAddress);
+        if (resolvedHq) {
+          hqLat = resolvedHq.latitude;
+          hqLng = resolvedHq.longitude;
+        }
+      }
+
+      let machineAddress = ownerParams.machineAddress.trim() || hqAddress;
+      let machineLat = ownerParams.machineAddress.trim() ? Number(ownerParams.machineLatitude) : hqLat;
+      let machineLng = ownerParams.machineAddress.trim() ? Number(ownerParams.machineLongitude) : hqLng;
+
+      if (placesLib && ownerParams.machineAddress.trim() && machineAddress !== hqAddress) {
+        const resolvedMachine = await lookupAddressCoordinates(placesLib, machineAddress);
+        if (resolvedMachine) {
+          machineLat = resolvedMachine.latitude;
+          machineLng = resolvedMachine.longitude;
+        }
+      }
+
       payload = {
         ...payload,
+        headquartersAddress: hqAddress,
+        companyLocation: hqAddress,
+        hqLatitude: hqLat,
+        hqLongitude: hqLng,
+        region: hqAddress,
         equipmentName: ownerParams.equipmentName.trim(),
         equipmentType: ownerParams.equipmentType,
         equipmentStatus: ownerParams.equipmentStatus,
-        latitude: Number(ownerParams.latitude),
-        longitude: Number(ownerParams.longitude),
+        machineAddress,
+        machineLatitude: machineLat,
+        machineLongitude: machineLng,
+        latitude: hqLat,
+        longitude: hqLng,
       };
     }
 
-    setLoading(true);
     try {
       await onRegister(payload);
     } catch (err) {
@@ -208,9 +278,16 @@ export function AuthPage({
     if (found) {
       setOwnerParams((prev) => ({
         ...prev,
-        region: found.label,
-        latitude: found.lat,
-        longitude: found.lng,
+        headquartersAddress: found.label,
+        hqLatitude: found.lat,
+        hqLongitude: found.lng,
+        ...(prev.machineAddress
+          ? {}
+          : {
+              machineAddress: found.label,
+              machineLatitude: found.lat,
+              machineLongitude: found.lng,
+            }),
       }));
     }
   };
@@ -232,14 +309,29 @@ export function AuthPage({
                   }`}
                 >
                   {isLive ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
-                  {isLive ? "Live PostgreSQL" : "Demo Mode"}
+                  {isLive ? (isRealDb ? "PostgreSQL" : "In-Memory API") : "Demo Mode"}
                 </span>
               </div>
               <p className="text-xs text-stone-500">Smart Equipment Sharing & Plot Dispatch</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {onToggleSunlight && (
+              <button
+                type="button"
+                onClick={onToggleSunlight}
+                aria-pressed={sunlightMode}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition ${
+                  sunlightMode
+                    ? "border-stone-900 bg-amber-300 text-stone-950"
+                    : "border-stone-200 bg-white text-stone-700 hover:bg-stone-100"
+                }`}
+              >
+                <Sun className="h-3.5 w-3.5" />
+                {sunlightMode ? "Sunlight On" : "Sunlight Mode"}
+              </button>
+            )}
             {canInstall && (
               <button
                 type="button"
@@ -425,31 +517,46 @@ export function AuthPage({
                         </div>
                       </div>
 
-                      <div>
-                        <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
-                          Password (minimum 6 characters)
-                        </label>
-                        <div className="relative mt-1.5">
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                          <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
+                            Phone Number
+                          </label>
                           <input
-                            type={showPassword ? "text" : "password"}
-                            value={regAccount.password}
-                            onChange={(e) =>
-                              setRegAccount({ ...regAccount, password: e.target.value })
-                            }
-                            placeholder="Create a strong password"
-                            className="w-full rounded-xl border border-stone-200 px-3.5 py-2.5 pr-10 text-sm focus:border-emerald-500 focus:outline-none"
+                            type="tel"
+                            value={regAccount.phone}
+                            onChange={(e) => setRegAccount({ ...regAccount, phone: e.target.value })}
+                            placeholder="e.g. +91 98201 00001"
+                            className="mt-1.5 w-full rounded-xl border border-stone-200 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
                           />
-                          <button
-                            type="button"
-                            onClick={() => setShowPassword((prev) => !prev)}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600"
-                          >
-                            {showPassword ? (
-                              <EyeOff className="h-4 w-4" />
-                            ) : (
-                              <Eye className="h-4 w-4" />
-                            )}
-                          </button>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
+                            Password (min 6 chars)
+                          </label>
+                          <div className="relative mt-1.5">
+                            <input
+                              type={showPassword ? "text" : "password"}
+                              value={regAccount.password}
+                              onChange={(e) =>
+                                setRegAccount({ ...regAccount, password: e.target.value })
+                              }
+                              placeholder="Create a strong password"
+                              className="w-full rounded-xl border border-stone-200 px-3.5 py-2.5 pr-10 text-sm focus:border-emerald-500 focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowPassword((prev) => !prev)}
+                              className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600"
+                            >
+                              {showPassword ? (
+                                <EyeOff className="h-4 w-4" />
+                              ) : (
+                                <Eye className="h-4 w-4" />
+                              )}
+                            </button>
+                          </div>
                         </div>
                       </div>
 
@@ -523,7 +630,7 @@ export function AuthPage({
                           <div className="grid gap-4 sm:grid-cols-2">
                             <div>
                               <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
-                                Farm Name
+                                Farm Name <span className="text-rose-600">*</span>
                               </label>
                               <input
                                 type="text"
@@ -532,45 +639,6 @@ export function AuthPage({
                                   setFarmerParams({ ...farmerParams, farmName: e.target.value })
                                 }
                                 placeholder="e.g. Green Valley Farm"
-                                className="mt-1.5 w-full rounded-xl border border-stone-200 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-                              />
-                            </div>
-
-                            <div>
-                              <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
-                                Quick Region Preset
-                              </label>
-                              <select
-                                value={
-                                  REGION_PRESETS.some((r) => r.label === farmerParams.location)
-                                    ? farmerParams.location
-                                    : ""
-                                }
-                                onChange={(e) => applyFarmerRegion(e.target.value)}
-                                className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-                              >
-                                <option value="">Custom region...</option>
-                                {REGION_PRESETS.map((r) => (
-                                  <option key={r.label} value={r.label}>
-                                    {r.label}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                          </div>
-
-                          <div className="grid gap-4 sm:grid-cols-2">
-                            <div>
-                              <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
-                                Location (City / District, State)
-                              </label>
-                              <input
-                                type="text"
-                                value={farmerParams.location}
-                                onChange={(e) =>
-                                  setFarmerParams({ ...farmerParams, location: e.target.value })
-                                }
-                                placeholder="e.g. Pune, Maharashtra"
                                 className="mt-1.5 w-full rounded-xl border border-stone-200 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none"
                               />
                             </div>
@@ -590,6 +658,48 @@ export function AuthPage({
                                 className="mt-1.5 w-full rounded-xl border border-stone-200 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none"
                               />
                             </div>
+                          </div>
+
+                          <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-4 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="text-xs font-semibold text-emerald-900">
+                                Where is your Farm located?
+                              </div>
+                              <select
+                                value={
+                                  REGION_PRESETS.some((r) => r.label === farmerParams.location)
+                                    ? farmerParams.location
+                                    : ""
+                                }
+                                onChange={(e) => applyFarmerRegion(e.target.value)}
+                                className="rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-xs text-stone-700 focus:border-emerald-500 focus:outline-none"
+                              >
+                                <option value="">Quick region preset...</option>
+                                {REGION_PRESETS.map((r) => (
+                                  <option key={r.label} value={r.label}>
+                                    {r.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <AddressLocationInput
+                              required
+                              label="Farm Address"
+                              value={farmerParams.location}
+                              latitude={farmerParams.latitude}
+                              longitude={farmerParams.longitude}
+                              onChange={({ address, latitude, longitude }) =>
+                                setFarmerParams((prev) => ({
+                                  ...prev,
+                                  location: address,
+                                  latitude,
+                                  longitude,
+                                }))
+                              }
+                              placeholder="Enter village, road, or district (e.g. Sinnar, Nashik, Maharashtra)"
+                              helperText="Used to pin your farm on the map and measure distances to nearby machines."
+                            />
                           </div>
 
                           <div className="grid gap-4 sm:grid-cols-3">
@@ -650,43 +760,61 @@ export function AuthPage({
                             </div>
                           </div>
 
-                          <div className="grid gap-4 sm:grid-cols-2">
-                            <div>
-                              <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
-                                GPS Latitude
-                              </label>
-                              <input
-                                type="number"
-                                step="0.001"
-                                value={farmerParams.latitude}
-                                onChange={(e) =>
-                                  setFarmerParams({ ...farmerParams, latitude: e.target.value })
-                                }
-                                className="mt-1.5 w-full rounded-xl border border-stone-200 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
-                                GPS Longitude
-                              </label>
-                              <input
-                                type="number"
-                                step="0.001"
-                                value={farmerParams.longitude}
-                                onChange={(e) =>
-                                  setFarmerParams({ ...farmerParams, longitude: e.target.value })
-                                }
-                                className="mt-1.5 w-full rounded-xl border border-stone-200 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-                              />
-                            </div>
+                          <div className="rounded-xl bg-emerald-50/70 px-3.5 py-2.5 text-xs text-emerald-800">
+                            You can add additional farms and farm addresses anytime from your Farmer Hub dashboard.
                           </div>
                         </>
                       ) : (
                         <>
-                          <div className="grid gap-4 sm:grid-cols-2">
-                            <div>
+                          <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/40 p-4 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-950">
+                                <Building2 className="h-3.5 w-3.5 text-indigo-700" />
+                                Where is your Headquarters located?
+                              </div>
+                              <select
+                                value={
+                                  REGION_PRESETS.some(
+                                    (r) => r.label === ownerParams.headquartersAddress
+                                  )
+                                    ? ownerParams.headquartersAddress
+                                    : ""
+                                }
+                                onChange={(e) => applyOwnerRegion(e.target.value)}
+                                className="rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-xs text-stone-700 focus:border-emerald-500 focus:outline-none"
+                              >
+                                <option value="">Quick region preset...</option>
+                                {REGION_PRESETS.map((r) => (
+                                  <option key={r.label} value={r.label}>
+                                    {r.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <AddressLocationInput
+                              required
+                              label="Headquarters Address"
+                              value={ownerParams.headquartersAddress}
+                              latitude={ownerParams.hqLatitude}
+                              longitude={ownerParams.hqLongitude}
+                              onChange={({ address, latitude, longitude }) =>
+                                setOwnerParams((prev) => ({
+                                  ...prev,
+                                  headquartersAddress: address,
+                                  hqLatitude: latitude,
+                                  hqLongitude: longitude,
+                                }))
+                              }
+                              placeholder="Enter company depot or headquarters address (e.g. Adgaon Depot, Nashik)"
+                              helperText="Shown as your HQ pin on the Owner Fleet map."
+                            />
+                          </div>
+
+                          <div className="grid gap-4 sm:grid-cols-3">
+                            <div className="sm:col-span-1">
                               <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
-                                First Machine Name / Model
+                                First Machine Name <span className="text-rose-600">*</span>
                               </label>
                               <input
                                 type="text"
@@ -721,12 +849,10 @@ export function AuthPage({
                                 <option value="ROTAVATOR">Rotavator</option>
                               </select>
                             </div>
-                          </div>
 
-                          <div className="grid gap-4 sm:grid-cols-2">
                             <div>
                               <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
-                                Initial Availability Status
+                                Availability
                               </label>
                               <select
                                 value={ownerParams.equipmentStatus}
@@ -742,59 +868,42 @@ export function AuthPage({
                                 <option value="MAINTENANCE">In Maintenance</option>
                               </select>
                             </div>
-
-                            <div>
-                              <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
-                                Depot / Base Hub Region
-                              </label>
-                              <select
-                                value={ownerParams.region}
-                                onChange={(e) => applyOwnerRegion(e.target.value)}
-                                className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-                              >
-                                {REGION_PRESETS.map((r) => (
-                                  <option key={r.label} value={r.label}>
-                                    {r.label}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
                           </div>
 
-                          <div className="grid gap-4 sm:grid-cols-2">
-                            <div>
-                              <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
-                                Base GPS Latitude
-                              </label>
-                              <input
-                                type="number"
-                                step="0.001"
-                                value={ownerParams.latitude}
-                                onChange={(e) =>
-                                  setOwnerParams({ ...ownerParams, latitude: e.target.value })
-                                }
-                                className="mt-1.5 w-full rounded-xl border border-stone-200 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
-                                Base GPS Longitude
-                              </label>
-                              <input
-                                type="number"
-                                step="0.001"
-                                value={ownerParams.longitude}
-                                onChange={(e) =>
-                                  setOwnerParams({ ...ownerParams, longitude: e.target.value })
-                                }
-                                className="mt-1.5 w-full rounded-xl border border-stone-200 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-                              />
-                            </div>
-                          </div>
+                          <AddressLocationInput
+                            label="First Machine Address"
+                            value={ownerParams.machineAddress}
+                            latitude={ownerParams.machineLatitude}
+                            longitude={ownerParams.machineLongitude}
+                            onChange={({ address, latitude, longitude }) =>
+                              setOwnerParams((prev) => ({
+                                ...prev,
+                                machineAddress: address,
+                                machineLatitude: latitude,
+                                machineLongitude: longitude,
+                              }))
+                            }
+                            placeholder="Where is this first machine parked? (defaults to HQ if left blank)"
+                            helperText="Leave blank to station this machine at your Headquarters."
+                            quickAction={
+                              ownerParams.headquartersAddress.trim()
+                                ? {
+                                    label: "Same as HQ Address",
+                                    addressValue: ownerParams.headquartersAddress,
+                                    onClick: () =>
+                                      setOwnerParams((prev) => ({
+                                        ...prev,
+                                        machineAddress: prev.headquartersAddress,
+                                        machineLatitude: prev.hqLatitude,
+                                        machineLongitude: prev.hqLongitude,
+                                      })),
+                                  }
+                                : null
+                            }
+                          />
 
                           <div className="rounded-xl bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-800">
-                            You can add more tractors, harvesters, and rotavators anytime from your
-                            Owner Fleet dashboard.
+                            After signing in, you can add more machines one by one with each machine&apos;s address inside My Vehicles.
                           </div>
                         </>
                       )}
@@ -841,8 +950,13 @@ export function AuthPage({
                 </h2>
               </div>
               <p className="mt-1 text-xs text-stone-500">
-                Click any existing Farmer or Equipment Owner stored in PostgreSQL to open their
-                dashboard immediately.
+                Click any existing Farmer or Equipment Owner{" "}
+                {isLive && isRealDb
+                  ? "stored in PostgreSQL"
+                  : isLive
+                    ? "in the active server session"
+                    : "in offline Demo Mode"}{" "}
+                to open their dashboard immediately.
               </p>
 
               {/* Pre-defined Farmers */}
@@ -868,7 +982,7 @@ export function AuthPage({
                             {u.name}
                           </div>
                           <div className="truncate text-xs text-stone-500">
-                            {primaryFarm?.name || u.email}
+                            {primaryFarm?.name || "Registered Farmer"}
                           </div>
                           {(crop || primaryFarm?.location) && (
                             <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-stone-600">
@@ -916,7 +1030,9 @@ export function AuthPage({
                           <div className="truncate text-sm font-semibold text-stone-900">
                             {u.name}
                           </div>
-                          <div className="truncate text-xs text-stone-500">{u.email}</div>
+                          <div className="truncate text-xs text-stone-500">
+                            {u.companyLocation || "Equipment Rental Provider"}
+                          </div>
                           {typeof fleetCount === "number" && (
                             <div className="mt-1 text-[11px] font-medium text-amber-800">
                               {fleetCount} {fleetCount === 1 ? "machine" : "machines"} in fleet

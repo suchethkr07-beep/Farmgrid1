@@ -15,17 +15,17 @@ export const plotController = {
       throw new ApiError(400, "rowIndex and colIndex are required");
     }
 
-    const plot = await plotService.create(req.params.farmId, req.body);
+    const plot = await plotService.create(req.params.farmId, req.body, req.user);
     sendSuccess(res, { statusCode: 201, message: "Plot created", data: plot });
   }),
 
   update: asyncHandler(async (req, res) => {
-    const plot = await plotService.update(req.params.id, req.body);
+    const plot = await plotService.update(req.params.id, req.body, req.user);
     sendSuccess(res, { message: "Plot updated", data: plot });
   }),
 
   remove: asyncHandler(async (req, res) => {
-    await plotService.remove(req.params.id);
+    await plotService.remove(req.params.id, req.user);
     sendSuccess(res, { message: "Plot deleted" });
   }),
 };

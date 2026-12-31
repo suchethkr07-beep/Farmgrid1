@@ -3,7 +3,7 @@ import { prisma } from "../utils/prisma.js";
 import { ApiError } from "../utils/apiError.js";
 
 const publicUser = (user) => {
-  const { password, ...safe } = user;
+  const { password, email, phone, ...safe } = user;
   return safe;
 };
 

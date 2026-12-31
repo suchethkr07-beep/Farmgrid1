@@ -1,1 +1,61 @@
 @import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  .font-mono {
+    font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+}
+
+/* Sunlight Mode — high-contrast outdoor readability */
+html.sunlight-mode body,
+html.sunlight-mode .bg-stone-50 {
+  background-color: #ffffff !important;
+  color: #09090b !important;
+}
+
+html.sunlight-mode .bg-white,
+html.sunlight-mode .bg-white\/90 {
+  background-color: #ffffff !important;
+}
+
+html.sunlight-mode .bg-stone-100 {
+  background-color: #f4f4f5 !important;
+}
+
+html.sunlight-mode .border-stone-200,
+html.sunlight-mode .border-stone-300 {
+  border-color: #18181b !important;
+}
+
+html.sunlight-mode .border-stone-100 {
+  border-color: #52525b !important;
+}
+
+html.sunlight-mode .text-stone-400,
+html.sunlight-mode .text-stone-500,
+html.sunlight-mode .text-stone-600,
+html.sunlight-mode .text-stone-700 {
+  color: #18181b !important;
+}
+
+html.sunlight-mode .bg-emerald-600 {
+  background-color: #065f46 !important;
+}
+
+html.sunlight-mode .text-emerald-700,
+html.sunlight-mode .text-emerald-800 {
+  color: #064e3b !important;
+}
+
+html.sunlight-mode input,
+html.sunlight-mode select,
+html.sunlight-mode textarea {
+  border-color: #18181b !important;
+  color: #09090b !important;
+  background-color: #ffffff !important;
+}
+

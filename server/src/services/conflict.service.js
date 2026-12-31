@@ -1,6 +1,12 @@
 import { prisma } from "../utils/prisma.js";
 import { ApiError } from "../utils/apiError.js";
 
+const DEFAULT_HOURLY_RATE = {
+  TRACTOR: 650,
+  COMBINE_HARVESTER: 1800,
+  ROTAVATOR: 450,
+};
+
 export const conflictService = {
   async list() {
     return prisma.conflict.findMany({
@@ -35,6 +41,12 @@ export const conflictService = {
       );
 
       for (const req of targetRequests) {
+        const start = new Date(req.startTime);
+        const end = new Date(req.endTime);
+        const hours = Math.max(1, (end.getTime() - start.getTime()) / (1000 * 60 * 60));
+        const rate = Number(replacement.hourlyRate) || DEFAULT_HOURLY_RATE[replacement.type] || 650;
+        const totalCost = Math.round(hours * rate);
+
         await prisma.booking.create({
           data: {
             requestId: req.id,
@@ -43,6 +55,9 @@ export const conflictService = {
             endTime: req.endTime,
             travelTime: 25,
             bufferTime: 30,
+            totalCost,
+            isPaid: false,
+            paidAt: null,
             status: "CONFIRMED",
           },
         });

@@ -14,10 +14,13 @@ export const plotService = {
     });
   },
 
-  async create(farmId, data) {
+  async create(farmId, data, actor) {
     const farm = await prisma.farm.findUnique({ where: { id: farmId } });
     if (!farm) {
       throw new ApiError(404, "Farm not found");
+    }
+    if (!actor || (farm.ownerId !== actor.id && actor.role !== "COORDINATOR")) {
+      throw new ApiError(403, "Only the farm owner or coordinator may add plots");
     }
 
     const existing = await prisma.plot.findUnique({
@@ -44,10 +47,14 @@ export const plotService = {
     });
   },
 
-  async update(id, data) {
+  async update(id, data, actor) {
     const plot = await prisma.plot.findUnique({ where: { id } });
     if (!plot) {
       throw new ApiError(404, "Plot not found");
+    }
+    const farm = await prisma.farm.findUnique({ where: { id: plot.farmId } });
+    if (!actor || !farm || (farm.ownerId !== actor.id && actor.role !== "COORDINATOR")) {
+      throw new ApiError(403, "Only the farm owner or coordinator may update this plot");
     }
 
     return prisma.plot.update({
@@ -59,10 +66,14 @@ export const plotService = {
     });
   },
 
-  async remove(id) {
+  async remove(id, actor) {
     const plot = await prisma.plot.findUnique({ where: { id } });
     if (!plot) {
       throw new ApiError(404, "Plot not found");
+    }
+    const farm = await prisma.farm.findUnique({ where: { id: plot.farmId } });
+    if (!actor || !farm || (farm.ownerId !== actor.id && actor.role !== "COORDINATOR")) {
+      throw new ApiError(403, "Only the farm owner or coordinator may delete this plot");
     }
     await prisma.plot.delete({ where: { id } });
   },

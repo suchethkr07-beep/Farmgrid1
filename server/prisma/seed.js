@@ -12,6 +12,7 @@ const farmers = [
     plotId: "50000000-0000-4000-8000-000000000001",
     name: "Ramesh Patil",
     email: "ramesh.patil@farmgrid.demo",
+    phone: "+919820100001",
     farmName: "Patil Vineyard Farm",
     location: "Nashik, Maharashtra",
     farmSize: 4.5,
@@ -27,6 +28,7 @@ const farmers = [
     plotId: "50000000-0000-4000-8000-000000000002",
     name: "Sunita Devi",
     email: "sunita.devi@farmgrid.demo",
+    phone: "+919820100002",
     farmName: "Devi Paddy Fields",
     location: "Karnal, Haryana",
     farmSize: 3.2,
@@ -42,6 +44,7 @@ const farmers = [
     plotId: "50000000-0000-4000-8000-000000000003",
     name: "Arjun Reddy",
     email: "arjun.reddy@farmgrid.demo",
+    phone: "+919820100003",
     farmName: "Reddy Cotton Farm",
     location: "Warangal, Telangana",
     farmSize: 6.8,
@@ -57,6 +60,7 @@ const farmers = [
     plotId: "50000000-0000-4000-8000-000000000004",
     name: "Meena Kaur",
     email: "meena.kaur@farmgrid.demo",
+    phone: "+919820100004",
     farmName: "Kaur Family Farm",
     location: "Ludhiana, Punjab",
     farmSize: 5.1,
@@ -72,6 +76,7 @@ const farmers = [
     plotId: "50000000-0000-4000-8000-000000000005",
     name: "Vijay Kumar",
     email: "vijay.kumar@farmgrid.demo",
+    phone: "+919820100005",
     farmName: "Kumar Sugarcane Farm",
     location: "Mandya, Karnataka",
     farmSize: 2.7,
@@ -87,16 +92,19 @@ const owners = [
     id: "20000000-0000-4000-8000-000000000001",
     name: "Balaji Agri Rentals",
     email: "balaji.rentals@farmgrid.demo",
+    phone: "+919820200001",
   },
   {
     id: "20000000-0000-4000-8000-000000000002",
     name: "Kisan Seva Machinery",
     email: "kisan.seva@farmgrid.demo",
+    phone: "+919820200002",
   },
   {
     id: "20000000-0000-4000-8000-000000000003",
     name: "Sri Lakshmi Farm Services",
     email: "srilakshmi.services@farmgrid.demo",
+    phone: "+919820200003",
   },
 ];
 
@@ -362,19 +370,17 @@ const conflicts = [
   },
 ];
 
-const weatherRisks = [
-  { id: "a0000000-0000-4000-8000-000000000001", location: "Karnal, Haryana", date: "2026-10-03", rainProbability: 0.82, riskLevel: "SEVERE" },
-  { id: "a0000000-0000-4000-8000-000000000002", location: "Ludhiana, Punjab", date: "2026-10-03", rainProbability: 0.68, riskLevel: "HIGH" },
-  { id: "a0000000-0000-4000-8000-000000000003", location: "Nashik, Maharashtra", date: "2026-09-21", rainProbability: 0.2, riskLevel: "LOW" },
-  { id: "a0000000-0000-4000-8000-000000000004", location: "Warangal, Telangana", date: "2026-09-23", rainProbability: 0.45, riskLevel: "MEDIUM" },
-  { id: "a0000000-0000-4000-8000-000000000005", location: "Mandya, Karnataka", date: "2026-09-26", rainProbability: 0.55, riskLevel: "HIGH" },
-];
+const DEFAULT_RATES = {
+  TRACTOR: 650,
+  COMBINE_HARVESTER: 1800,
+  ROTAVATOR: 450,
+};
 
 async function upsertUser(seed, role, password) {
   return prisma.user.upsert({
     where: { email: seed.email },
-    update: { name: seed.name, password, role },
-    create: { id: seed.id, name: seed.name, email: seed.email, password, role },
+    update: { name: seed.name, phone: seed.phone || null, password, role },
+    create: { id: seed.id, name: seed.name, email: seed.email, phone: seed.phone || null, password, role },
   });
 }
 
@@ -432,6 +438,7 @@ async function main() {
       name: item.name,
       type: item.type,
       status: item.status,
+      hourlyRate: DEFAULT_RATES[item.type] || 650,
       latitude: item.latitude,
       longitude: item.longitude,
     };
@@ -467,13 +474,20 @@ async function main() {
 
   for (const booking of bookings) {
     const request = requests[booking.request];
+    const eq = equipment[booking.equipment];
+    const start = new Date(request.startTime);
+    const end = new Date(request.endTime);
+    const hours = Math.max(1, (end.getTime() - start.getTime()) / 3600000);
+    const rate = DEFAULT_RATES[eq.type] || 650;
     const bookingData = {
       requestId: request.id,
-      equipmentId: equipment[booking.equipment].id,
-      startTime: new Date(request.startTime),
-      endTime: new Date(request.endTime),
+      equipmentId: eq.id,
+      startTime: start,
+      endTime: end,
       travelTime: booking.travelTime,
       bufferTime: booking.bufferTime,
+      totalCost: Math.round(hours * rate),
+      isPaid: false,
       status: booking.status,
     };
     await prisma.booking.upsert({
@@ -500,28 +514,13 @@ async function main() {
     });
   }
 
-  for (const risk of weatherRisks) {
-    const weatherRiskData = {
-      location: risk.location,
-      date: new Date(`${risk.date}T00:00:00.000Z`),
-      rainProbability: risk.rainProbability,
-      riskLevel: risk.riskLevel,
-    };
-    await prisma.weatherRisk.upsert({
-      where: { id: risk.id },
-      update: weatherRiskData,
-      create: { id: risk.id, ...weatherRiskData },
-    });
-  }
-
-  const [farmerCount, ownerCount, equipmentCount, requestCount, bookingCount, conflictCount, weatherRiskCount] = await Promise.all([
+  const [farmerCount, ownerCount, equipmentCount, requestCount, bookingCount, conflictCount] = await Promise.all([
     prisma.user.count({ where: { email: { in: farmers.map((farmer) => farmer.email) }, role: "FARMER" } }),
     prisma.user.count({ where: { email: { in: owners.map((owner) => owner.email) }, role: "OWNER" } }),
     prisma.equipment.count({ where: { id: { in: equipment.map((item) => item.id) } } }),
     prisma.resourceRequest.count({ where: { id: { in: requests.map((request) => request.id) } } }),
     prisma.booking.count({ where: { id: { in: bookings.map((booking) => booking.id) } } }),
     prisma.conflict.count({ where: { id: { in: conflicts.map((conflict) => conflict.id) } } }),
-    prisma.weatherRisk.count({ where: { id: { in: weatherRisks.map((risk) => risk.id) } } }),
   ]);
 
   console.log("FarmGrid demo seed complete", {
@@ -531,7 +530,6 @@ async function main() {
     requests: requestCount,
     bookings: bookingCount,
     conflicts: conflictCount,
-    weatherRisks: weatherRiskCount,
   });
 }
 
